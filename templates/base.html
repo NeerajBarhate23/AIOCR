@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AIOCR{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{{ url_for('index') }}" class="nav-brand">AIOCR</a>
+        <div class="nav-links">
+            {% if current_user.is_authenticated %}
+                <form action="{{ url_for('search') }}" method="GET" style="display: flex; gap: 0.5rem; margin-right: 1rem;">
+                    <input type="text" name="q" placeholder="Search Company..." class="form-control" style="padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.9rem;" required>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.4rem 1rem; border-radius: 20px;">Search</button>
+                </form>
+                <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                <a href="{{ url_for('scan') }}">Scan Card</a>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline">Logout ({{ current_user.name }})</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="btn btn-outline">Login</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary">Sign Up</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

@@ -1,0 +1,128 @@
+Project Summary - AIOCR (Business Card Intelligence App)
+
+Overview
+This workspace contains a full-stack Business Card Intelligence application. The backend is a Flask app with SQLite storage, authentication, card scanning, and enrichment pages rendered with server-side templates. A separate React + Vite front-end exists in a subfolder (frontend new/) but is not wired into the Flask app. The system focuses on scanning business card images, extracting structured contact details via a Vision Language Model (Gemini), storing contacts in a local database, and enriching company information with external APIs (news, jobs, market data).
+
+Top-Level Structure (Workspace Root)
+- app.py: Flask application entry point, routes, and card scanning flow.
+- models.py: SQLAlchemy models for User and Contact.
+- enrichment.py: External API helpers (NewsAPI, Adzuna, Finnhub).
+- extractor.py: Legacy regex-based text parser (traditional OCR pipeline).
+- image_processing.py: OpenCV preprocessing for OCR (legacy pipeline).
+- requirements.txt: Python dependencies for the Flask app.
+- templates/: Jinja HTML templates used by Flask.
+- static/: CSS and uploaded image assets served by Flask.
+- instance/aiocr.db: SQLite database (created by Flask).
+- populate_db.py: Batch importer that runs the scan pipeline on images in cards/.
+- check_db_results.py: Small script to print non-empty contacts from DB.
+- test_models.py, test_finnhub.py: Standalone checks for Gemini and Finnhub APIs.
+- ocr_failure_analysis.txt: Design rationale for moving from OCR+regex to Gemini VLM.
+- cards/: Sample business card images used for batch processing.
+- uploads/: Additional raw images (not used by Flask runtime).
+- frontend new/: Separate React/Vite UI implementation (not connected to Flask routes).
+
+Backend (Flask) - app.py
+Core responsibilities:
+- Authentication: register, login, logout using Flask-Login and bcrypt hashing.
+- Contact CRUD: list contacts (dashboard), view/edit (card detail), delete.
+- Scan workflow: accept an uploaded image, run Gemini vision parsing, save a Contact.
+- Company enrichment: show company profile with news/jobs/market data.
+
+Routes:
+- /            -> redirect to /dashboard if logged in, else /login
+- /register    -> registration form and user creation
+- /login       -> login form and session creation
+- /logout      -> session teardown
+- /dashboard   -> list of the current user contacts
+- /scan        -> upload page and scan processing
+- /card/<id>   -> view and edit a single contact
+- /card/<id>/delete -> delete contact (POST)
+- /company/<name>   -> company profile and enrichment view
+- /search      -> company profile redirect from search bar
+
+Authentication and Session Handling
+- Flask-Login manages session state (login_user, logout_user, current_user).
+- Passwords are stored as bcrypt hashes in SQLite.
+- Login required on all protected pages (dashboard, scan, company profile, card detail).
+
+Database Model (models.py)
+User:
+- id, name, email, password_hash
+- One-to-many relationship to Contact
+
+Contact:
+- id, user_id (FK), name, email, phone, website, company, designation, address
+- extracted_text: raw text (Gemini response or error note)
+- image_path: URL to stored image under static/uploads
+- created_at: timestamp
+
+Scanning Pipeline (app.py -> process_card_image)
+- Uploaded image is saved to static/uploads with a UUID-prefixed filename.
+- Gemini Vision is called using a strict JSON prompt to extract:
+  name, company, designation, email, phone, website, address
+- The JSON response is parsed and merged into defaults.
+- A Contact is created and stored in SQLite.
+- The user is redirected to the contact detail page for review.
+
+Enrichment Pipeline (enrichment.py)
+- News: NewsAPI (NEWSAPI_API_KEY) returns up to 5 recent articles.
+- Jobs: Adzuna (ADZUNA_APP_ID, ADZUNA_APP_KEY) returns up to 5 postings.
+- Financials: Finnhub (FINNHUB_API_KEY) searches for a ticker and returns quote data.
+- The company profile page aggregates and displays these results.
+
+Legacy OCR + Regex Pipeline (extractor.py, image_processing.py)
+- image_processing.py contains OpenCV preprocessing steps (grayscale, bilateral filter, adaptive threshold).
+- extractor.py includes regex/heuristic parsing for email, phone, website, name, company, designation, address.
+- ocr_failure_analysis.txt explains why the project shifted to Gemini VLM for accuracy.
+
+Templates (templates/)
+- base.html: Shared layout with navbar, search bar, and flash messages.
+- login.html / register.html: Auth pages.
+- dashboard.html: Contact list and cards with image preview.
+- scan.html: Upload drop zone for scanning.
+- card_detail.html: Edit form and raw extracted data preview.
+- company_profile.html: Enrichment view with local contacts, news, jobs, and market data.
+
+Static Assets (static/)
+- static/css/style.css: Centralized styling for the Flask templates.
+- static/uploads/: Stored card images used by the Flask app.
+
+React Frontend (frontend new/)
+This folder contains an alternate SPA UI built with React + Vite. It is not connected to the Flask routes. It has its own routing, context, and API contract aimed at a REST backend.
+Key files:
+- src/main.tsx, src/app/App.tsx, src/app/routes.tsx
+- src/app/context/AppContext.tsx (client-side auth + contacts state)
+- src/app/lib/api.ts (fetch helper)
+- src/app/types.ts (Contact/User types)
+- src/app/pages/ (Dashboard, Scan, CardDetail, Login)
+The SPA assumes REST endpoints like /api/cards, /api/auth/login, /api/ocr/scan, /api/enrich/... which do not exist in the Flask app yet.
+
+Database and Data Files
+- SQLite DB lives at instance/aiocr.db (created automatically by Flask).
+- Batch processing script populate_db.py can reset the DB and scan all files in cards/.
+- check_db_results.py prints any saved contacts with non-default values.
+
+External Dependencies (requirements.txt)
+- Flask, Flask-SQLAlchemy, Flask-Login, Flask-Bcrypt
+- Werkzeug, Pillow, python-dotenv
+- google-generativeai for Gemini Vision
+- requests for external APIs
+
+Environment and Secrets
+- GEMINI_API_KEY for Gemini Vision
+- NEWSAPI_API_KEY for NewsAPI
+- ADZUNA_APP_ID and ADZUNA_APP_KEY for Adzuna jobs
+- FINNHUB_API_KEY for Finnhub market data
+- These are loaded via python-dotenv in app.py and test scripts.
+
+Current UX Flow (Flask Templates)
+1) User registers or logs in.
+2) Dashboard lists scanned contacts.
+3) Scan page uploads a card image and creates a Contact.
+4) Card detail page allows edits and shows raw extracted text.
+5) Company profile aggregates enrichment data and related contacts.
+
+Notes and Known Gaps
+- The React frontend and Flask UI are parallel implementations; only the Flask templates are currently wired to the backend.
+- Some uploaded images are stored in static/uploads, and extra images live in cards/ and uploads/.
+- The legacy OCR pipeline remains in the repo for reference but is not active in the Flask scan route.

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Register - AIOCR{% endblock %}
+
+{% block content %}
+<div style="max-width: 400px; margin: 4rem auto;">
+    <div class="card">
+        <div class="card-header text-center">
+            <h2 class="text-2xl">Create Account</h2>
+            <p class="text-muted mt-2">Sign up to start scanning business cards</p>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('register') }}">
+                <div class="form-group">
+                    <label class="form-label" for="name">Full Name</label>
+                    <input type="text" class="form-control" id="name" name="name" required autofocus placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address</label>
+                    <input type="email" class="form-control" id="email" name="email" required placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" class="form-control" id="password" name="password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%">Sign Up</button>
+            </form>
+        </div>
+        <div class="card-footer text-center">
+            <p class="text-muted">Already have an account? <a href="{{ url_for('login') }}" style="color: var(--primary); text-decoration: none; font-weight: 500;">Log in</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
